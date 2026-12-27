@@ -6,8 +6,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ENGINE_VERSION = '12.2.0';
-const BUNDLE_SHA256 = 'a8a6a6f805b074a8261a2825c86f99c8054acb3b35f50bb7e24a4f9f2c3c3b9f';
+const ENGINE_VERSION = '13.0.0';
+const BUNDLE_SHA256 = 'bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5';
 const BUNDLE_PATH = path.resolve(HERE, '../assets/vendor/mermaid/mermaid.min.js');
 const MAX_SOURCE_BYTES = 256 * 1024;
 const MAX_DIMENSION = 16000;

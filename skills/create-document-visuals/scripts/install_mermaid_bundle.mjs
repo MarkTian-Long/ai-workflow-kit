@@ -8,10 +8,10 @@ import crypto from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-const ARCHIVE_URL = 'https://registry.npmjs.org/mermaid/-/mermaid-12.2.0.tgz';
-const ARCHIVE_SHA512 = 'w7nr/SFrLO7BaVTs3dQTvYSV6nYSBj0Yy9DjBhsIJtAcHqRzXSq4Pg32ujHZ/AdWsAMNEvvhbm5dt9E2tOiHzw==';
-const BUNDLE_SHA256 = 'a8a6a6f805b074a8261a2825c86f99c8054acb3b35f50bb7e24a4f9f2c3c3b9f';
-const BUNDLE_BYTES = 5494801;
+const ARCHIVE_URL = 'https://registry.npmjs.org/mermaid/-/mermaid-13.0.0.tgz';
+const ARCHIVE_SHA512 = '0Uk8PJOpT+swi1Pl+tuja0rpeBFNpC8KXNQwFqyBvggxR3ywmM6fA4JJDSJCTjFvPHSjlly7dsuedjHZR4GGIQ==';
+const BUNDLE_SHA256 = 'bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5';
+const BUNDLE_BYTES = 2661855;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TARGET = path.resolve(HERE, '../assets/vendor/mermaid/mermaid.min.js');
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -42,7 +42,7 @@ async function install() {
   try {
     const existing = await fs.readFile(TARGET);
     if (digest(existing) !== BUNDLE_SHA256) throw new Error('Existing bundle differs; preserve and review it before replacing.');
-    return { status: 'already-present', version: '12.2.0', target: TARGET, sha256: BUNDLE_SHA256 };
+    return { status: 'already-present', version: '13.0.0', target: TARGET, sha256: BUNDLE_SHA256 };
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (!process.argv.includes('--download')) throw new Error('Bundle is absent. Explicit setup: node install_mermaid_bundle.mjs --download');
   const response = await fetch(ARCHIVE_URL, { redirect: 'error', signal: AbortSignal.timeout(45000) });
@@ -60,7 +60,7 @@ async function install() {
     await fs.writeFile(staged, bundle, { flag: 'wx' });
     await fs.link(staged, TARGET);
   } finally { await fs.unlink(staged).catch(() => {}); }
-  return { status: 'installed', version: '12.2.0', target: TARGET, bytes: bundle.length, sha256: BUNDLE_SHA256, downloaded_bytes: downloaded };
+  return { status: 'installed', version: '13.0.0', target: TARGET, bytes: bundle.length, sha256: BUNDLE_SHA256, downloaded_bytes: downloaded };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

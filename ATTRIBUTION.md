@@ -1,6 +1,10 @@
 # 来源与归属
 
-create-document-visuals v0.3.0 的自建脚本、指南、模板和合成样例经权利人确认，按本库 MIT 许可提供；发布包作通用安装路径与显式依赖准备适配，不包含内部项目、追踪状态或原文。固定官方 Mermaid 12.2.0 的清单、MIT 许可、原 bundle 第三方声明及 DOMPurify 3.4.12 的 Apache-2.0 选项全文随 [vendor](skills/create-document-visuals/assets/vendor/mermaid/) 保留；bundle 由使用者通过固定官方 npm 来源与哈希核验准备，不随仓库重分发。单独安装的 Graphviz/Viz、Sharp、Playwright、Marked 依其上游许可适用，不随本库捆绑。
+`create-document-visuals` v0.3.2 的自建脚本、指南、模板和合成样例经权利人确认，按本库 MIT 许可提供。发布包适配通用安装路径和显式依赖准备，不包含内部项目、追踪状态或原文。
+
+Mermaid 13.0.0 的[清单](skills/create-document-visuals/assets/vendor/mermaid/MANIFEST.json)、[MIT 许可](skills/create-document-visuals/assets/vendor/mermaid/LICENSE)和[官方第三方声明](skills/create-document-visuals/assets/vendor/mermaid/THIRD_PARTY_NOTICES.txt)随包保留。第三方声明列出 d3-sankey、d3-array、d3-shape、fmin 的 BSD-3-Clause 条款，d3-hierarchy、d3-format 的 ISC 条款，以及 venn.js、ZenUML Core 的 MIT 条款。旧版 12.2.0 使用的 DOMPurify 3.4.12 [Apache-2.0 许可](skills/create-document-visuals/assets/vendor/mermaid/notices/dompurify/LICENSE)仅作为历史记录保留。
+
+使用者通过安装器从固定官方 npm 来源获取并校验 `mermaid.min.js`。本仓库不重分发该文件或 npm 压缩包。单独安装的 Graphviz/Viz、Sharp、Playwright、Marked 分别适用各自上游许可，不随本库捆绑。
 
 本快照的 Skill、SOP 和说明为本集合的自有文本，按仓库 [MIT License](LICENSE) 提供。session-closeout、共用沉淀标准和会话交接 SOP 来自同一维护源的通用方法；公开快照没有包含私人任务回执、客户原文、账号或机器配置。
 

@@ -10,7 +10,7 @@ Skill 与图样是同一任务的两种起步方式，不是两套都要安装�
 
 ## Skill 的制作路线
 
-`create-document-visuals` v0.3.0 为本地 Markdown 制作可编辑流程、角色交接、架构/关系、原生时序、状态与 ER 图。renderer 为 0.2.0；原 Mermaid-lite 保留，新增图型显式使用固定 Mermaid 12.2.0。图源和导出归当前父文档，示例不代表真实业务规则。
+`create-document-visuals` v0.3.2 为本地 Markdown 制作可编辑流程、角色交接、架构与关系、时序、状态和 ER 图。渲染器版本仍为 0.2.0。普通流程使用 Mermaid-lite，时序、状态和 ER 图使用固定版本 Mermaid 13.0.0。图源和导出归当前父文档，示例不代表真实业务规则。
 
 | 需求 | 使用路线 | 产物与边界 |
 | --- | --- | --- |
@@ -35,7 +35,9 @@ Skill 与图样是同一任务的两种起步方式，不是两套都要安装�
 
 保留完整 `skills/create-document-visuals/` 目录，复制到宿主支持的 Skill 位置。已存在同名 Skill 时先保留原件，核对自己的适配再替换。也可先在隔离任务明确读取入口试用。目录包含原创 MIT 许可及固定第三方许可；本机压力/拒绝测试和私人运行记录不在发布包内。
 
-本次实际验证环境为 Windows、本地 Chrome/Edge、Node 24。运行依赖为 `@viz-js/viz 3.25.0`、`sharp 0.35.5`、`playwright 1.62.1`、`marked 17.0.5`；这些包独立安装，不随本仓库捆绑。其他系统、浏览器和版本需要在当地验证。公开包保留固定 Mermaid 12.2.0 清单和完整许可，首次使用标准路线前按下方步骤从官方 npm 下载并核验 bundle；准备完成后渲染不通过 CDN 或在线绘图服务加载。
+本次在 Windows、Node 24 和本地 Chrome 环境验证。运行依赖为 `@viz-js/viz 3.25.0`、`sharp 0.35.5`、`playwright 1.62.1`、`marked 17.0.5`；这些包独立安装，不随本仓库捆绑。其他系统、浏览器和版本需要在当地验证。公开包保留固定 Mermaid 13.0.0 清单、MIT 许可和官方第三方声明，首次使用标准路线前按下方步骤从官方 npm 下载并核验 bundle；准备完成后渲染不通过 CDN 或在线绘图服务加载。
+
+**从旧版升级时，请将新目录和旧目录分开。** 保留旧目录及其中的 `mermaid.min.js`，在新的完整 Skill 目录中执行下方准备步骤。安装器会拒绝覆盖不同版本的文件。不要把 12.2.0 的脚本和 13.0.0 的库混合使用。安装与导出需要目标目录支持同目录硬链接。
 
 已有 Codex 捆绑运行时时，优先通过宿主的依赖定位能力取得 Node 和 node_modules；否则可在独立用户目录安装固定依赖。下面是由使用者执行的安装示例，安装阶段需要网络；渲染阶段保持本地。
 
@@ -50,6 +52,15 @@ node (Join-Path $skillDir "scripts\install_mermaid_bundle.mjs") --download
 ~~~
 
 下载脚本只取固定官方 npm 压缩包，核对 SHA512 后只提取唯一目标文件，再核对 bundle SHA256 和字节数。没有 npm 安装脚本、账号、上传或全局配置写入；已有相同 bundle 直接返回，已有不同文件拒绝覆盖。离线电脑可在允许联网的环境按同一固定清单准备，再通过当地获准方式放入 vendor 目录。
+
+安装后可以先运行下面的状态图样例。确认输出的引擎版本是 `13.0.0`，并打开导出的 SVG 和 PNG 查看中文、分支和返回线。确认新版本可用后再切换使用目录。需要回退时，恢复完整旧目录及其匹配的依赖。
+
+~~~powershell
+$example = Join-Path $skillDir "evals\mermaid-fixtures\state.mmd"
+$preview = Join-Path ([IO.Path]::GetTempPath()) ("document-visuals-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $preview | Out-Null
+node $renderer mermaid $example (Join-Path $preview "state.svg") (Join-Path $preview "state.png")
+~~~
 
 需要既有本地 Chrome 或 Edge；找不到时用 `CODEX_VIS_BROWSER` 指定其 executable。该 Skill 不自动下载浏览器、不写全局 PATH、不接云账号。字体采用系统本地字体；中文显示需当地有可用的 CJK 字体。
 
@@ -72,4 +83,4 @@ node $renderer mermaid ".\source\state.mmd" ".\export\state.svg" ".\export\state
 
 合成试用曾出现“几何通过但返回线穿主链”，因此自动检查不替代业务语义、所有连线歧义或目视。分区自动布局仍可能穿标题；转显式 SVG 或拆图是可用的处理路径，不承诺自动修图。没有开放全部 Mermaid 图型、拖拽编辑器或第三方图片 API。
 
-自建代码、指南、模板和合成样例按 [MIT](../skills/create-document-visuals/LICENSE) 提供。固定 Mermaid 的来源、版本、哈希见 [MANIFEST](../skills/create-document-visuals/assets/vendor/mermaid/MANIFEST.json)，MIT 和第三方声明随包保留；DOMPurify 采用 Apache-2.0 许可选项。独立安装的 Node 包分别适用其上游许可。
+自建代码、指南、模板和合成样例按 [MIT](../skills/create-document-visuals/LICENSE) 提供。固定 Mermaid 的来源、版本、哈希见 [MANIFEST](../skills/create-document-visuals/assets/vendor/mermaid/MANIFEST.json)，[MIT 许可](../skills/create-document-visuals/assets/vendor/mermaid/LICENSE)和[官方第三方声明](../skills/create-document-visuals/assets/vendor/mermaid/THIRD_PARTY_NOTICES.txt)随包保留。DOMPurify 3.4.12 的 Apache-2.0 许可仅对应旧版 12.2.0。独立安装的 Node 包分别适用其上游许可。

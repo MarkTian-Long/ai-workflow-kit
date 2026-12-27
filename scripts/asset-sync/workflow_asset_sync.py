@@ -13,6 +13,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import socket
 import sys
 from urllib.parse import unquote, urlsplit
 import uuid
@@ -211,17 +212,44 @@ def validate_files(files, private_patterns):
 
 @contextmanager
 def locked(path):
+    """The OS releases the guard on death. Keep unknown legacy markers for review."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError as exc:
-        raise SyncError(f"Target preparation already locked: {path}; inspect owner before removing") from exc
-    try:
-        os.write(fd, str(os.getpid()).encode())
-        os.close(fd)
-        yield
-    finally:
-        path.unlink(missing_ok=True)
+    guard_path = path.with_name(path.name + ".guard")
+    with guard_path.open("a+b") as guard:
+        if os.name == "nt":
+            import msvcrt
+            guard.seek(0)
+            try:
+                msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise SyncError(f"Target preparation already locked: {path}") from exc
+        else:
+            import fcntl
+            try:
+                fcntl.flock(guard.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise SyncError(f"Target preparation already locked: {path}") from exc
+        host = socket.gethostname()
+        if path.exists():
+            try:
+                marker = read_json(path)
+            except (OSError, ValueError):
+                marker = None
+            if (not isinstance(marker, dict) or marker.get("protocol") != "os-guard-v1"
+                    or marker.get("host") != host or marker.get("guard") != guard_path.name
+                    or not isinstance(marker.get("pid"), int) or not marker.get("instance")):
+                raise SyncError(f"Target preparation already locked: {path}; inspect legacy owner")
+            # Only this protocol can write this marker while holding this same OS guard.
+            path.unlink()
+        token = uuid.uuid4().hex
+        with path.open("x", encoding="utf-8") as info:
+            json.dump({"protocol":"os-guard-v1","host":host,"guard":guard_path.name,
+                       "pid":os.getpid(),"instance":token},info)
+        try:
+            yield
+        finally:
+            if path.exists() and read_json(path).get("instance")==token:
+                path.unlink()
 
 
 def prepare(catalog_path, target_id, baseline_path):
@@ -393,16 +421,26 @@ def receipt(run, readback_path):
         raise SyncError("Readback is not the expected non-force update")
     if result.get("files") != m["expected_tree"]:
         raise SyncError("Remote readback does not match the complete expected tree")
+    if not all(isinstance(result.get(k),str) and re.fullmatch(r"[0-9a-f]{40}",result[k]) for k in ("commit","tree_sha")):
+        raise SyncError("Readback must carry complete commit and tree identifiers")
     state = {"schema_version": 1, "repository": m["repository"], "branch": m["branch"],
         "commit": result["commit"], "tree_sha": result["tree_sha"],
         "managed_files": {p: v["git_blob"] for p, v in m["files"].items()}, "receipt": str(run / "receipt.json")}
     state_path = Path(m["state_path"])
     with locked(state_path.with_name(state_path.name + ".lock")):
         current_state = read_json(state_path) if state_path.exists() else {}
+        if (current_state.get("repository",m["repository"]),current_state.get("branch",m["branch"])) != (m["repository"],m["branch"]):
+            raise SyncError("Receipt state destination changed after preparation")
+        if current_state.get("commit")==result["commit"] and (
+                current_state.get("tree_sha")!=result["tree_sha"] or current_state.get("managed_files")!=state["managed_files"]):
+            raise SyncError("Existing state conflicts with readback for this commit")
         advance = current_state.get("commit") in {None, m["baseline_commit"], result["commit"]}
-        write_json(run / "receipt.json", {**state, "readback": "complete Git tree/blob identity match",
-            "source_adoption": "not asserted", "state_advanced": advance, "review": r})
-        if advance:
+        receipt_record = {**state, "readback": "complete Git tree/blob identity match",
+            "source_adoption": "not asserted", "state_advanced": advance, "review": r}
+        receipt_path = run / "receipt.json"
+        if not receipt_path.exists() or read_json(receipt_path)!=receipt_record:
+            write_json(receipt_path, receipt_record)
+        if advance and current_state!=state:
             write_json(state_path, state)
     return {"published": True, "commit": state["commit"], "receipt": state["receipt"], "state_advanced": advance}
 
@@ -459,6 +497,35 @@ def inventory(catalog_path, record=False):
     return scan()
 
 
+def run_status(run):
+    run=Path(run)
+    m=read_json(run/"manifest.json")
+    manifest_hash=digest((run/"manifest.json").read_bytes())
+    if "source_files" not in m:
+        if not (run/"receipt.json").is_file():
+            return {"run":str(run),"stage":"legacy-unverified","receipt_present":False,"network":"not performed"}
+        recorded=read_json(run/"receipt.json")
+        if recorded.get("manifest_sha256")!=manifest_hash:
+            raise SyncError("Legacy receipt does not identify this frozen manifest")
+        return {"run":str(run),"repository":m["repository"],"branch":m["branch"],"stage":"legacy-receipt-recorded",
+                "receipt_present":True,"source_payload_replayed":False,"network":"not performed"}
+    verify_run(run,current=False)
+    stages=[("manifest.json","prepared"),("review.json","reviewed"),
+            ("upload-plan.json","upload-planned"),("receipt.json","receipt-recorded")]
+    stage="prepared"
+    for file,name in stages:
+        if (run/file).is_file(): stage=name
+    if (run/"review.json").is_file():
+        review_doc=read_json(run/"review.json")
+        if review_doc.get("manifest_sha256")!=manifest_hash:
+            raise SyncError("Review does not identify this frozen manifest")
+        if review_doc.get("decision")!="approved":
+            stage="review-awaiting-approval"
+    if m.get("status")=="no-change" and stage=="prepared": stage="no-change"
+    return {"run":str(run),"repository":m["repository"],"branch":m["branch"],"stage":stage,
+            "receipt_present":(run/"receipt.json").is_file(),"network":"not performed"}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -466,7 +533,7 @@ def main():
     s.add_argument("--catalog", required=True)
     s.add_argument("--target", required=True)
     s.add_argument("--baseline", required=True)
-    for command in ["review", "upload-plan", "receipt"]:
+    for command in ["review", "upload-plan", "receipt", "run-status"]:
         s = sub.add_parser(command)
         s.add_argument("--run", required=True)
         if command == "review":
@@ -489,6 +556,8 @@ def main():
             result = upload_plan(args.run)
         elif args.command == "receipt":
             result = receipt(args.run, args.readback)
+        elif args.command == "run-status":
+            result = run_status(args.run)
         elif args.command == "inventory":
             result = inventory(args.catalog, args.record)
         else:

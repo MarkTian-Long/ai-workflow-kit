@@ -1,30 +1,37 @@
 {
   "name": "mermaid",
-  "version": "12.2.0",
-  "source": "https://registry.npmjs.org/mermaid/-/mermaid-12.2.0.tgz",
+  "version": "13.0.0",
+  "source": "https://registry.npmjs.org/mermaid/-/mermaid-13.0.0.tgz",
   "repository": "https://github.com/mermaid-js/mermaid",
   "license": "MIT",
-  "npmIntegrity": "sha512-w7nr/SFrLO7BaVTs3dQTvYSV6nYSBj0Yy9DjBhsIJtAcHqRzXSq4Pg32ujHZ/AdWsAMNEvvhbm5dt9E2tOiHzw==",
-  "downloadedArchiveBytes": 25955888,
-  "upstreamUnpackedBytes": 122322316,
+  "npmIntegrity": "sha512-0Uk8PJOpT+swi1Pl+tuja0rpeBFNpC8KXNQwFqyBvggxR3ywmM6fA4JJDSJCTjFvPHSjlly7dsuedjHZR4GGIQ==",
+  "downloadedArchiveBytes": 4996405,
+  "upstreamUnpackedBytes": 16729535,
   "bundle": "mermaid.min.js",
-  "bundleBytes": 5494801,
-  "bundleSha256": "a8a6a6f805b074a8261a2825c86f99c8054acb3b35f50bb7e24a4f9f2c3c3b9f",
+  "bundleBytes": 2661855,
+  "bundleSha256": "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5",
   "preservedNotices": "THIRD_PARTY_NOTICES.txt",
-  "dompurify": {
-    "version": "3.4.12",
-    "license": "MPL-2.0 OR Apache-2.0",
-    "chosenOption": "Apache-2.0",
-    "licenseText": "notices/dompurify/LICENSE",
-    "licenseSha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.12.tgz",
-    "npmIntegrity": "sha512-zQvGet8Z2sWbQhCmfFz/T5QWH2oBmjnqK3qvOjaqaNLrLEF912WamU+ohnTp0TCep/MFVHpdJuCZEdFOdTnEFg=="
-  },
   "testedFamilies": [
     "sequenceDiagram",
     "stateDiagram-v2",
     "erDiagram"
   ],
   "modifiedBundle": false,
-  "installScriptsExecuted": false
+  "installScriptsExecuted": false,
+  "archiveSha256": "b53f1c4cf2da9c6c17fc1f09c47e5468a53df95b946bf971de53fcd675e0400f",
+  "licenseSha256": "15df3015b013b1cf80d70fcc108c59d5acb281dac7571379dc45c4e4e5be4aaf",
+  "preservedNoticesSource": "package/THIRD_PARTY_NOTICES",
+  "preservedNoticesSha256": "8cdcbe70c9eff247bebb673f13dd0042c7e4fc8e299b9ec34315bd9f3f201b86",
+  "previousLicenseRecord": {
+    "purpose": "Previous 12.2.0 only, retained as a license record. Current included notices follow package/THIRD_PARTY_NOTICES.",
+    "dompurify": {
+      "version": "3.4.12",
+      "license": "MPL-2.0 OR Apache-2.0",
+      "chosenOption": "Apache-2.0",
+      "licenseText": "notices/dompurify/LICENSE",
+      "licenseSha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.12.tgz",
+      "npmIntegrity": "sha512-zQvGet8Z2sWbQhCmfFz/T5QWH2oBmjnqK3qvOjaqaNLrLEF912WamU+ohnTp0TCep/MFVHpdJuCZEdFOdTnEFg=="
+    }
+  }
 }
