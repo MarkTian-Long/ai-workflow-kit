@@ -41,11 +41,17 @@
 
 固定 Mermaid 13.0.0 不自动跟随上述五仓更新。更换 bundle 时核对官方来源、npm integrity、SHA256、完整许可和第三方声明，并重做受影响图型的真实导出、中文/尺寸、坏输入拒绝、旧输出保留和实际容器检查。只开放实际验证的图型，不以库本身支持范围代替适配器能力。
 
+## 2026-12-30 普通流程使用标准 Mermaid
+
+v0.4.0 使用原有的 Mermaid 13.0.0。普通流程与前后对比用 `mermaid` 从同一份源码导出 SVG 和 PNG。旧版 `inspect` 与 `diagram` 保持轻量子集。升级时核对[两条路线的用法](document-visuals.md#调用与输出)，将新版放在独立目录，验证后再切换。
+
+复测[单色流程](../skills/create-document-visuals/references/mermaid-standard.md#流程图语法与配色)的条件和返回目标，再用[前后对比](../skills/create-document-visuals/references/flowchart-guide.md#前后对比示例)核对同一输入、旧问题、对应改进和未变步骤。查看两种格式的字号和线条，去掉颜色仍应能说明变化。样式限制只允许规定的色值和描边。保留旧版图样、受限指令拒绝及输出保护测试。
+
 ## 2026-12-27 升级至 Mermaid 13.0.0
 
 `create-document-visuals` v0.3.2 同步更新安装器与渲染器的固定版本和完整性摘要。时序、状态与 ER 图保持离线渲染。普通流程继续使用 Mermaid-lite。仓库提供许可和清单，使用者显式运行安装器后才会从官方 npm 下载独立脚本。
 
-在全新目录按[安装说明](document-visuals.md#取用与依赖)准备后，三类合成图的 SVG 和 PNG 与同版验证样例逐字节一致。状态图的分支文字带有边框。时序图中部分文字靠近生命线，实际文档仍要核对文字、箭头和间距。[验证范围](../VALIDATION.md#mermaid-1300-安装与导出2026-12-27)列出失败保护、几何覆盖与环境限制。
+在全新目录按[安装说明](document-visuals.md#取用与依赖)准备后，三类合成图的 SVG 和 PNG 与同版验证样例逐字节一致。状态图的分支文字带有边框。时序图中部分文字靠近生命线，实际文档仍要核对文字、箭头和间距。[该版验证范围](https://github.com/MarkTian-Long/ai-workflow-kit/blob/dc7aa8df84e796aa2fd07a75a6c9d94d9fe9d89b/VALIDATION.md#mermaid-1300-安装与导出2026-12-27)列出失败保护、几何覆盖与环境限制。
 
 升级要同时替换安装器、渲染脚本、清单和许可文件。若安装器提示已有不同版本，请保留旧目录，在独立的新目录完成验证后切换。旧目录和匹配的库可一起用于回退。
 

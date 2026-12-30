@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const MANUAL_CHECKS = [
   'Confirm business order, branch conditions, arrow direction and exception/return paths against the source.',
   'Inspect the actual delivery size for readable Chinese, hierarchy, region meaning and intentional overlaps.',
@@ -123,16 +123,25 @@ export async function checkVisualLayout(options) {
       report.unsupported.push(...safety.rejected, 'Input was not inserted or rendered; no geometry acceptance was performed.');
       return report;
     }
-    await page.evaluate(async () => {
+    await page.evaluate(async width => {
       document.body.getBoundingClientRect();
       await document.fonts.ready;
-    });
+      // Standalone exports can specify inline max-width:none. Fit only the
+      // oversized inspection copy; leave smaller diagrams at their own size.
+      const root = document.body.querySelector('svg');
+      if (root.getBoundingClientRect().width > width) {
+        root.style.setProperty('min-width', '0', 'important');
+        root.style.setProperty('max-width', width + 'px', 'important');
+        root.style.setProperty('height', 'auto', 'important');
+      }
+    }, options.width);
     const geometry = await page.evaluate(() => {
       const svg = document.body.querySelector('svg'), issues = [], unsupported = [];
       const nodeSelector = '[data-visual-node],g.node';
       const regionSelector = '[data-visual-region],g.cluster';
       const edgeSelector = '[data-visual-edge],g.edge,g.edgePath';
       const ownerSelector = `${nodeSelector},${regionSelector},${edgeSelector}`;
+      const mermaidFlow = svg.matches('svg.mermaid-flowchart[data-mermaid-version^="13."]');
       const round = n => Math.round(n * 100) / 100;
       const box = element => {
         const r = element.getBoundingClientRect();
@@ -145,7 +154,8 @@ export async function checkVisualLayout(options) {
       const area = el => { const r = box(el); return r.width * r.height; };
       function owner(el, group) { return el.closest(ownerSelector) === group; }
       function idOf(group, index, kind) {
-        return group.getAttribute(`data-visual-${kind}`) || [...group.children].find(el => el.localName === 'title')?.textContent || group.id || `${kind}-${index + 1}`;
+        return group.getAttribute(`data-visual-${kind}`) || (mermaidFlow && group.getAttribute('data-id'))
+          || [...group.children].find(el => el.localName === 'title')?.textContent || group.id || `${kind}-${index + 1}`;
       }
       function primaryShape(group, selector) {
         const shapes = [...group.querySelectorAll('rect,ellipse,circle,polygon,path')].filter(el =>
@@ -211,6 +221,32 @@ export async function checkVisualLayout(options) {
         if (fillsOverlap(a,b)) issues.push({type:'node-overlap',severity:'error',confidence:'high',nodes:[a.id,b.id],message:'Distinct node shapes have overlapping interiors.'});
       }
       const edges=[...svg.querySelectorAll(edgeSelector)], edgeLabels=[];
+      // Mermaid 13 renders edge text in a separate layer. Only attach it to a
+      // unique edge with the same ID. Other labels stay in the unmapped count.
+      function uniqueIds(groups,kind) {
+        const index=new Map();
+        for (const group of groups) {
+          const id=group.getAttribute('data-id');
+          if (!id) continue;
+          if (index.has(id)) {
+            unsupported.push(`Ambiguous Mermaid ${kind} ID: ${id}.`);
+            index.set(id,null);
+          } else index.set(id,group);
+        }
+        return index;
+      }
+      const separateLabels=new Map(), nodeIds=new Set(nodes.map(n=>n.id));
+      const flowEdges=mermaidFlow && uniqueIds(edges,'edge');
+      if (mermaidFlow) {
+        const nodeIndex=uniqueIds(nodeGroups,'node');
+        for (const {id,group} of nodes) if (nodeIndex.get(id)!==group) nodeIds.delete(id);
+        for (const label of svg.querySelectorAll('g.edgeLabels > g.edgeLabel[data-id]')) {
+          const group=flowEdges.get(label.getAttribute('data-id'));
+          if (!group) continue;
+          if (!separateLabels.has(group)) separateLabels.set(group,[]);
+          for (const text of label.querySelectorAll('text')) if (shown(text) && text.textContent.trim()) separateLabels.get(group).push(text);
+        }
+      }
       let checkedEdges=0;
       const routes=[],sampledRoutes=[];
       // Exact centerline intersections for one continuous M/L/H/V path only.
@@ -279,13 +315,20 @@ export async function checkVisualLayout(options) {
         const id=idOf(group,i,'edge');
         const title=[...group.children].find(el=>el.localName==='title')?.textContent || '';
         const gv=title.match(/^(.+?)->(.+?)(?::[^:]*)?$/);
-        const from=group.getAttribute('data-from') || gv?.[1], to=group.getAttribute('data-to') || gv?.[2];
+        // data-ast preserves underscores in node IDs. Repeated edges append #2, #3, ...
+        const native=mermaidFlow && group.matches('g.edgePaths > g.edge');
+        const pair=native && flowEdges.get(id)===group ? group.getAttribute('data-ast')?.match(/^e:([^>#]+)>([^>#]+)(?:#\d+)?$/u) : null;
+        const from=native ? pair?.[1] : group.getAttribute('data-from') || gv?.[1];
+        const to=native ? pair?.[2] : group.getAttribute('data-to') || gv?.[2];
         const labels=[...group.querySelectorAll('text')].filter(shown);
+        for (const text of separateLabels.get(group) || []) labels.push(text);
         labels.forEach(text=>edgeLabels.push({edge:id,text,box:box(text)}));
-        if (!from || !to || !nodes.some(n=>n.id===from) || !nodes.some(n=>n.id===to)) {
-          unsupported.push(`edge ${id}: missing/resolved endpoints; crossings are not inferred from proximity.`); return;
+        if (!from || !to || !nodeIds.has(from) || !nodeIds.has(to)) {
+          unsupported.push(`edge ${id}: missing or unresolved endpoints; crossings are not inferred from proximity.`); return;
         }
-        const lines=[...group.querySelectorAll('path[data-visual-line],path')].filter(el=>!el.closest('defs,marker') && shown(el));
+        // Native arrowheads are sibling, fill-only paths, not additional centerlines.
+        const lines=[...group.querySelectorAll('path')].filter(el=>!el.closest('defs,marker') && shown(el)
+          && !(native && el.parentElement===group && el.matches('path.marker') && getComputedStyle(el).stroke==='none'));
         if (!lines.length) { unsupported.push(`edge ${id}: no measurable path.`); return; }
         checkedEdges++;
         const points=lines.length===1&&!group.querySelector('line,polyline')?linearPoints(lines[0]):null;
@@ -363,7 +406,7 @@ export async function checkVisualLayout(options) {
         coverage:{ level:!nodes.length?'none':unsupported.length?'partial':'geometry',scope:'SVG geometry only; no business semantics',
           fonts_ready:document.fonts.status==='loaded',rendered_svg_bounds:box(svg),recognized_node_groups:nodeGroups.length,checked_nodes:nodes.length,
           recognized_regions:regionGroups.length,checked_regions:regions.length,recognized_edge_groups:edges.length,checked_edges:checkedEdges,
-          visible_text_elements:allText.length,unmapped_text_elements:unmappedText,
+          visible_text_elements:allText.length,mapped_edge_label_texts:edgeLabels.length,unmapped_text_elements:unmappedText,
           edge_pair_checks:{method:'exact centerline intersections for continuous M/L/H/V paths; bounded sampled candidates for single curves',
             recognized_edges:edges.length,supported_routes:routes.length,sampled_routes:sampledRoutes.length,checked_pairs:checkedPairs,exact_pairs:exactPairs,sampled_pairs:sampledPairs,segment_comparisons:Math.min(segmentComparisons,500000),budget_exceeded:budgetExceeded,expected_junctions:expectedJunctions,
             complete:routes.length===edges.length&&!ungroupedPaths&&!budgetExceeded,

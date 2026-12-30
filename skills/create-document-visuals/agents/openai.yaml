@@ -1,4 +1,4 @@
 interface:
   display_name: "文档视觉化"
-  short_description: "为本地 Markdown 生成可编辑流程图、插图与可追溯导出"
-  default_prompt: "使用 $create-document-visuals 为这份本地 Markdown 选择并生成合适的可编辑视觉。"
+  short_description: "制作精简流程图、前后对比图与文档插图，支持同源导出"
+  default_prompt: "使用 $create-document-visuals 根据读者的问题选择图型。流程图优先用 Mermaid，只按必要的一个维度分色，按需用同一图源导出 SVG 和 PNG。"

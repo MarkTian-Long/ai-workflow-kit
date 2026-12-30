@@ -2,7 +2,7 @@
 
 /**
  * Offline renderer bundled with create-document-visuals.
- * Renderer version: 0.2.0
+ * Renderer version: 0.4.0
  * Derived from the 2026-08-05 candidate renderer snapshot whose SHA-256 was
  * 97513C8E009615AC8E6A822AA5283274060DD96D97B52B972BE367F6862FAB7C.
  *
@@ -18,10 +18,12 @@
  *   node <script> image   <input.svg> <output.png>
  *   node <script> pdf     <input.md> <output.html> <output.pdf>
  *
- * The Mermaid-compatible parser deliberately supports only the flowchart
+ * The inspect/diagram compatibility parser supports only the flowchart
  * supported subset: LR/RL/TD/TB direction, quoted rectangle/decision nodes,
  * labeled or unlabeled arrows, chains, and subgraphs. Unknown syntax fails
- * closed instead of silently producing a partial diagram.
+ * closed instead of silently producing a partial diagram. The mermaid
+ * command runs native flowcharts with restricted classDef/class colors,
+ * sequence diagrams, state diagrams and entity-relationship diagrams.
  */
 
 import fs from "node:fs";
@@ -34,7 +36,7 @@ import { spawnSync } from "node:child_process";
 
 const [command, ...args] = process.argv.slice(2);
 const moduleRoot = process.env.CODEX_VIS_NODE_MODULES;
-const RENDERER_VERSION = "0.2.0";
+const RENDERER_VERSION = "0.4.0";
 
 if (!moduleRoot && !["version", "inspect"].includes(command)) {
   throw new Error("CODEX_VIS_NODE_MODULES is required; point it to the bundled node_modules directory.");

@@ -1,6 +1,6 @@
 # 来源与归属
 
-`create-document-visuals` v0.3.2 的自建脚本、指南、模板和合成样例经权利人确认，按本库 MIT 许可提供。发布包适配通用安装路径和显式依赖准备，不包含内部项目、追踪状态或原文。
+`create-document-visuals` v0.4.0 的自建脚本、指南、模板和合成样例经权利人确认，按本库 MIT 许可提供。发布包适配通用安装路径和显式依赖准备，不包含内部项目、追踪状态或原文。
 
 Mermaid 13.0.0 的[清单](skills/create-document-visuals/assets/vendor/mermaid/MANIFEST.json)、[MIT 许可](skills/create-document-visuals/assets/vendor/mermaid/LICENSE)和[官方第三方声明](skills/create-document-visuals/assets/vendor/mermaid/THIRD_PARTY_NOTICES.txt)随包保留。第三方声明列出 d3-sankey、d3-array、d3-shape、fmin 的 BSD-3-Clause 条款，d3-hierarchy、d3-format 的 ISC 条款，以及 venn.js、ZenUML Core 的 MIT 条款。旧版 12.2.0 使用的 DOMPurify 3.4.12 [Apache-2.0 许可](skills/create-document-visuals/assets/vendor/mermaid/notices/dompurify/LICENSE)仅作为历史记录保留。
 

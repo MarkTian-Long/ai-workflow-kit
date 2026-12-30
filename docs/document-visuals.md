@@ -10,26 +10,30 @@ Skill 与图样是同一任务的两种起步方式，不是两套都要安装�
 
 ## Skill 的制作路线
 
-`create-document-visuals` v0.3.2 为本地 Markdown 制作可编辑流程、角色交接、架构与关系、时序、状态和 ER 图。渲染器版本仍为 0.2.0。普通流程使用 Mermaid-lite，时序、状态和 ER 图使用固定版本 Mermaid 13.0.0。图源和导出归当前父文档，示例不代表真实业务规则。
+`create-document-visuals` v0.4.0 优先用标准 Mermaid 画普通流程和前后对比，渲染器版本为 0.4.0，固定使用 Mermaid 13.0.0。将对话里确认的代码块正文保存为一份 `.mmd`，从它导出 SVG 和 PNG。修改时只改这份源码。不同客户端的字体、主题和间距可能不同。
 
 | 需求 | 使用路线 | 产物与边界 |
 | --- | --- | --- |
-| 步骤、判断、条件与返回 | `diagram`，原 Mermaid-lite | `.mmd` → SVG/PNG；有限流程子集，不是全部 Mermaid |
+| 步骤、判断、返回、前后对比 | `mermaid`，标准流程图 | `flowchart` 或 `graph`，支持条件、回路、分区及受限的 `classDef`、`class`。流程图 PNG 宽高各为 SVG 逻辑尺寸的两倍 |
+| 已有 Mermaid-lite 图 | `inspect`、`diagram` | 保留原有轻量语法和布局，不接受标准配色指令 |
 | 角色交接或复杂布局 | 显式 SVG，按模板改写 | SVG 唯一源，PNG 兼容；模板角色按事实增减 |
-| 时序、状态、ER | `mermaid`，固定本地引擎 | `.mmd` → SVG/PNG；仅开放这三类，源配置/HTML/URL/点击不开放 |
+| 时序、状态、ER | `mermaid`，固定本地引擎 | 沿用各自语法，不套用流程图配色指令。所有图型禁用源配置、HTML、外链和点击 |
 | 文字越框、节点相交与部分连线疑点 | `check-layout` | 可保存 JSON；部分覆盖保留 structural-only，仍需语义与实际容器目视 |
+
+**先看这张图要区分什么。** 单色能说明就用单色。需要分色时按一个维度，通常突出两三组。前后对比以同一输入为准，标出旧问题和对应改进，未变步骤弱化。若颜色承载额外含义，列出实际用色的图例。黑白打印也应能读懂。直接试用[前后对比示例](../skills/create-document-visuals/references/flowchart-guide.md#前后对比示例)或[单色判断与返回](../skills/create-document-visuals/references/mermaid-standard.md#流程图语法与配色)。
 
 ## 现成图样与 Skill 的兼容边界
 
-[轻量图样](../diagrams/flowcharts/README.md)不是全部都能直接传入 Skill 的示例集：
+[现成图样](../diagrams/flowcharts/README.md)均使用标准语法。下表说明改写时需要核对的地方。
 
 | 图样 | 当前怎样使用 |
 | --- | --- |
-| `main-flow.mmd`、`role-collaboration.mmd` | 含标准 Mermaid 的节点、边标签或分区语法，不能直接交给简化的 `diagram`；`mermaid` 路线目前也不接收流程图。可用已核验的兼容渲染器，或按[流程指南](../skills/create-document-visuals/references/flowchart-guide.md)改写为受支持子集；角色布局也可走[显式 SVG](../skills/create-document-visuals/references/svg-layout-guide.md)。改写后必须重新核对业务关系。 |
+| `main-flow.mmd` | 用 `mermaid` 导出。按节点功能区分起止、判断和操作。检查两个返回点，退回补充也是允许的流程分支。 |
+| `role-collaboration.mmd` | 用 `mermaid` 可渲染分区。此例的自动布局会使复核后的两条线相交，优先参考配套 SVG。需要固定泳道时用[显式 SVG](../skills/create-document-visuals/references/svg-layout-guide.md)。 |
 | `states-and-exceptions.mmd` | 图型对应标准 `mermaid` 路线，不能交给 `diagram`；仍须先准备依赖并检查实际导出，不据图型匹配宣称已运行通过。 |
-| 已有 `.svg` 预览 | 可直接离线查看；它们是语义对应的原生布局，不是本 Skill 已渲染所有 `.mmd` 的证明。 |
+| 已有 `.svg` 预览 | 可直接离线查看。主流程从同名源码生成，角色协作及状态图保留手工布局。 |
 
-只做参考或修改图样不必安装完整 Skill。需要 Skill 流程样例时，优先使用[流程指南中的合成样例](../skills/create-document-visuals/references/flowchart-guide.md#合成样例)，而不是把不兼容图样原样输入。扩展渲染器是另一项变更，本页不承诺自动兼容或自动改写。
+如需复用旧版轻量图，见[兼容样例](../skills/create-document-visuals/references/flowchart-guide.md#合成样例)。
 
 ## 取用与依赖
 
@@ -66,13 +70,13 @@ node $renderer mermaid $example (Join-Path $preview "state.svg") (Join-Path $pre
 
 ## 调用与输出
 
-先读命中路线的指南，保存当前文档的唯一图源；普通流程使用其支持的子集，原生图不能传给旧 parser。
+先保存图源，按需运行下列命令。普通流程用第一条导出，第二条检查。最后两条仅供已有 Mermaid-lite 图使用。
 
 ~~~powershell
-node $renderer inspect ".\source\flow.mmd"
-node $renderer diagram ".\source\flow.mmd" ".\export\flow.svg" ".\export\flow.png"
+node $renderer mermaid ".\source\flow.mmd" ".\export\flow.svg" ".\export\flow.png"
 node $renderer check-layout ".\export\flow.svg" --width 1000 --output ".\export\flow.qa.json"
-node $renderer mermaid ".\source\state.mmd" ".\export\state.svg" ".\export\state.png"
+node $renderer inspect ".\source\legacy.mmd"
+node $renderer diagram ".\source\legacy.mmd" ".\export\legacy.svg" ".\export\legacy.png"
 ~~~
 
 `mermaid` 拒绝覆盖已存在的目标；选择新目标后核验，再更新父文档引用。`--width` 是容器宽度上限，不强制放大小图；父文档 CSS 缩放时还要检查实际容器。几何命令退出码 0 为已覆盖几何通过、2 为需修正、3 为部分/不支持或待复核、1 为运行失败，不能统一把非零写成同一种结果。

@@ -13,18 +13,63 @@ const MAX_SOURCE_BYTES = 256 * 1024;
 const MAX_DIMENSION = 16000;
 const MAX_PIXELS = 40_000_000;
 
-// The library is complete; this adapter intentionally exposes only the three
-// additional diagram families verified with the bundled offline runtime.
+// Only families tested with the pinned offline runtime are enabled.
 const TYPES = [
+  [/^(?:flowchart|graph)\s+(?:TD|TB|BT|LR|RL)\b/, 'flowchart'],
   [/^sequenceDiagram\b/, 'sequence'],
   [/^stateDiagram(?:-v2)?\b/, 'state'],
   [/^erDiagram\b/, 'er'],
 ];
 
+// Accept a single, named paint class per node. Keep CSS, URLs, callbacks,
+// configuration and extended resource/animation syntax out of the input.
+// The input diagram itself is passed unchanged to the native renderer.
+function flowPaint(source) {
+  const classes = new Set();
+  const nodes = new Map();
+  for (const raw of source.split(/\r\n?|\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('%%')) continue;
+    const definition = /^classDef[ \t]+([A-Za-z][\w-]*)[ \t]+([^;]+?);?$/.exec(line);
+    if (definition) {
+      const [, name, properties] = definition;
+      if (classes.has(name)) throw new Error('Duplicate flowchart classDef.');
+      const keys = new Set();
+      for (const property of properties.split(',')) {
+        const pair = property.trim().split(':').map(s => s.trim());
+        const [key, value] = pair;
+        const allowed = ['fill', 'stroke', 'color'].includes(key) ? /^#[0-9a-f]{6}$/i.test(value)
+          : key === 'stroke-width' && /^(?:1|1\.5|2)px$/.test(value);
+        if (pair.length !== 2 || !allowed || keys.has(key)) {
+          throw new Error('Use only fill, stroke, color (#RRGGBB) and stroke-width (1px, 1.5px or 2px) in classDef.');
+        }
+        keys.add(key);
+      }
+      classes.add(name);
+      continue;
+    }
+    const assignment = /^class[ \t]+([A-Za-z][\w-]*(?:,[A-Za-z][\w-]*)*)[ \t]+([A-Za-z][\w-]*);?$/.exec(line);
+    if (assignment) {
+      for (const id of assignment[1].split(',')) {
+        if (nodes.has(id)) throw new Error('Each flowchart node may have one paint class.');
+        nodes.set(id, assignment[2]);
+      }
+      continue;
+    }
+    if (/\b(?:click|links?|callback|href|classDef|class|style|linkStyle|cssClass)\b|:::|@\s*\{/i.test(line)) {
+      throw new Error('Unsupported flowchart directive. Write classDef and class on separate lines.');
+    }
+  }
+  for (const name of nodes.values()) {
+    if (!classes.has(name)) throw new Error('Flowchart class is missing its classDef.');
+  }
+  return [...nodes];
+}
+
 function validateSource(source) {
   if (!source.trim() || source.includes('\0')) throw new Error('Empty source or NUL byte.');
   if (/^\s*---(?:\r?\n|$)/.test(source) || /%%\s*\{/.test(source)) {
-    throw new Error('Source configuration/frontmatter is disabled; renderer security and styling are fixed.');
+    throw new Error('Source configuration/frontmatter is disabled.');
   }
   if (/(?:https?|ftp|file|data|javascript|vbscript|wss?|blob):|\/\//i.test(source)) {
     throw new Error('URLs and remote/local resource references are disabled.');
@@ -33,14 +78,16 @@ function validateSource(source) {
   if (/<\s*\/?\s*[A-Za-z!]|\bon[a-z]+\s*=|\burl\s*\(/i.test(markupCandidate)) {
     throw new Error('HTML, event handlers and CSS resource URLs are disabled.');
   }
-  if (/^\s*(?:click|links?|callback|href|classDef|style|linkStyle|cssClass)\b/im.test(source)
-      || /\[[^\]\r\n]*\]\s*\(/.test(source)) {
-    throw new Error('Clicks, links, callbacks and source styling are disabled.');
-  }
-  const firstLine = source.split(/\r?\n/).find((line) => line.trim() && !/^\s*%%/.test(line))?.trim();
+  const firstLine = source.split(/\r\n?|\n/).find((line) => line.trim() && !/^\s*%%/.test(line))?.trim();
   const selected = TYPES.find(([pattern]) => pattern.test(firstLine || ''));
-  if (!selected) throw new Error('This route accepts sequenceDiagram, stateDiagram-v2 and erDiagram only.');
-  return selected[1];
+  if (!selected) throw new Error('Expected flowchart/graph with direction, sequenceDiagram, stateDiagram-v2 or erDiagram.');
+  const diagramType = selected[1];
+  if (/^\s*(?:click|links?|callback|href|style|linkStyle|cssClass)\b/im.test(source)
+      || (diagramType !== 'flowchart' && /^\s*classDef\b/im.test(source))
+      || /\[[^\]\r\n]*\]\s*\(/.test(source)) {
+    throw new Error('Clicks, links, callbacks and arbitrary source styling are disabled.');
+  }
+  return { diagramType, paint: diagramType === 'flowchart' ? flowPaint(source) : [] };
 }
 
 async function exists(target) {
@@ -107,8 +154,14 @@ async function writePair(svgPath, svg, pngPath, png) {
       staged.push([temporary, target]);
     }
     for (const [temporary, target] of staged) {
-      // Same-directory hard links are atomic and refuse an existing destination.
-      await fs.link(temporary, target);
+      // Prefer atomic hard links. Restricted or non-linking file systems still
+      // get an exclusive destination, never an overwriting copy or rename.
+      try {
+        await fs.link(temporary, target);
+      } catch (error) {
+        if (!['EPERM', 'ENOTSUP', 'ENOSYS'].includes(error.code)) throw error;
+        await fs.copyFile(temporary, target, fs.constants.COPYFILE_EXCL);
+      }
       published.push(target);
     }
   } catch (error) {
@@ -133,7 +186,9 @@ export async function renderMermaid(inputPath, outputSvgPath, outputPngPath) {
   const sourceBytes = await fs.readFile(sourcePath);
   if (sourceBytes.length > MAX_SOURCE_BYTES) throw new Error(`Source exceeds ${MAX_SOURCE_BYTES} bytes.`);
   const source = new TextDecoder('utf-8', { fatal: true }).decode(sourceBytes);
-  const diagramType = validateSource(source);
+  const { diagramType, paint } = validateSource(source);
+  const isFlow = diagramType === 'flowchart';
+  const scale = isFlow ? 2 : 1;
   const bundle = await fs.readFile(BUNDLE_PATH);
   if (crypto.createHash('sha256').update(bundle).digest('hex') !== BUNDLE_SHA256) {
     throw new Error('Vendored Mermaid bundle integrity check failed.');
@@ -154,7 +209,7 @@ export async function renderMermaid(inputPath, outputSvgPath, outputPngPath) {
   try {
     context = await browser.newContext({
       offline: true, serviceWorkers: 'block', viewport: { width: 1600, height: 1200 },
-      deviceScaleFactor: 1, colorScheme: 'light', locale: 'zh-CN',
+      deviceScaleFactor: scale, colorScheme: 'light', locale: 'zh-CN',
     });
     const blockedRequests = [];
     await context.route('**/*', async (route) => {
@@ -167,7 +222,7 @@ export async function renderMermaid(inputPath, outputSvgPath, outputPngPath) {
     // Only the fixed, integrity-checked official bundle is executable content.
     await page.addScriptTag({ content: bundle.toString('utf8') });
     const id = `mermaid_${crypto.createHash('sha256').update(sourceBytes).digest('hex').slice(0, 16)}`;
-    const rendered = await within(page.evaluate(async ({ source, id, maxDimension, maxPixels }) => {
+    const rendered = await within(page.evaluate(async ({ source, id, isFlow, paint, maxDimension, maxPixels }) => {
       const mermaid = globalThis.mermaid;
       if (!mermaid?.render) throw new Error('The fixed Mermaid browser bundle did not initialize.');
       mermaid.initialize({
@@ -179,8 +234,13 @@ export async function renderMermaid(inputPath, outputSvgPath, outputPngPath) {
           primaryColor: '#eef2fb', primaryTextColor: '#1f2937', primaryBorderColor: '#5b6b8c',
           lineColor: '#5b6b8c', secondaryColor: '#eaf5ef', tertiaryColor: '#fff4dd',
           background: '#ffffff',
+          ...(isFlow && {
+            fontSize: '17px', primaryColor: '#DBEAFE', primaryBorderColor: '#2563EB',
+            primaryTextColor: '#1E3A8A', lineColor: '#64748B', edgeLabelBackground: '#FFFFFF',
+            clusterBkg: '#F8FAFC', clusterBorder: '#CBD5E1',
+          }),
         },
-        flowchart: { htmlLabels: false, useMaxWidth: false },
+        flowchart: { htmlLabels: false, useMaxWidth: false, diagramPadding: 24, padding: 13, rankSpacing: 44, nodeSpacing: 34, wrappingWidth: 300 },
         sequence: { useMaxWidth: false }, er: { useMaxWidth: false }, state: { useMaxWidth: false },
       });
       await mermaid.parse(source);
@@ -188,6 +248,29 @@ export async function renderMermaid(inputPath, outputSvgPath, outputPngPath) {
       const parsed = new DOMParser().parseFromString(result.svg, 'image/svg+xml');
       const svg = parsed.documentElement;
       if (parsed.querySelector('parsererror') || svg.localName !== 'svg') throw new Error('Renderer returned invalid SVG.');
+      if (isFlow) {
+        const nodes = new Map([...svg.querySelectorAll('g.node[data-id]')].map(n => [n.dataset.id, n]));
+        if (!nodes.size) throw new Error('No flowchart nodes rendered.');
+        for (const [nodeId, className] of paint) {
+          if (!nodes.get(nodeId)?.classList.contains(className)) {
+            throw new Error('Unknown node or unapplied flowchart paint class.');
+          }
+        }
+        // Preserve the native shape vocabulary. Round only already-rounded
+        // rectangles, never square process boxes, decisions or subgraph frames.
+        for (const rect of svg.querySelectorAll('g.node > rect[rx="5"]')) {
+          rect.setAttribute('rx', '15');
+          rect.setAttribute('ry', '15');
+        }
+        const style = parsed.createElementNS(svg.namespaceURI, 'style');
+        style.textContent = [
+          '#' + id + ' .node text {font-weight:600}',
+          '#' + id + ' .edgePaths {stroke-width:1.4px}',
+          '#' + id + ' .edgeLabel text {fill:#334155;font-size:14px;font-weight:600}',
+          '#' + id + ' .edgeLabel rect {fill:white;stroke:#CBD5E1;stroke-width:1px;rx:8px;ry:8px}',
+        ].join('\n');
+        svg.appendChild(style);
+      }
       for (const node of [svg, ...svg.querySelectorAll('*')]) {
         if (['script', 'foreignObject', 'iframe', 'image', 'a', 'animate', 'set'].includes(node.localName)) {
           throw new Error(`Unsafe/non-static SVG element: ${node.localName}.`);
@@ -220,11 +303,11 @@ export async function renderMermaid(inputPath, outputSvgPath, outputPngPath) {
         svg: new XMLSerializer().serializeToString(document.querySelector('#diagram-root > svg')),
         width, height, libraryDiagramType: result.diagramType || null,
       };
-    }, { source, id, maxDimension: MAX_DIMENSION, maxPixels: MAX_PIXELS }), 30000, 'Mermaid render');
+    }, { source, id, isFlow, paint, maxDimension: MAX_DIMENSION / scale, maxPixels: MAX_PIXELS / (scale * scale) }), 30000, 'Mermaid render');
     const png = await page.locator('#diagram-root > svg').screenshot({ type: 'png', animations: 'disabled' });
     if (blockedRequests.length) throw new Error('The renderer attempted a network request; export was rejected.');
     if (!png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-        || png.readUInt32BE(16) !== rendered.width || png.readUInt32BE(20) !== rendered.height) {
+        || png.readUInt32BE(16) !== scale * rendered.width || png.readUInt32BE(20) !== scale * rendered.height) {
       throw new Error('PNG signature or dimensions do not match the SVG.');
     }
     if (!rendered.svg.includes('<text') || rendered.svg.length < 500 || png.length < 500) {
@@ -234,6 +317,7 @@ export async function renderMermaid(inputPath, outputSvgPath, outputPngPath) {
     return {
       ok: true, engine: 'mermaid', engineVersion: ENGINE_VERSION, diagramType,
       source: sourcePath, svg: svgPath, png: pngPath, width: rendered.width, height: rendered.height,
+      pngWidth: rendered.width * scale, pngHeight: rendered.height * scale,
       networkRequestsBlocked: 0,
     };
   } finally {

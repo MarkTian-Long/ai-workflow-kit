@@ -12,10 +12,12 @@
 
 使用前看 [流程图制作 SOP](制作SOP.md)。`.mmd` 是纯文本，可用编辑器修改；`.svg` 可在浏览器中离线查看，无外链字体、图标、脚本或网络依赖。无需安装 Skill 即可阅读和参考，但修改 `.mmd` 后重新生成预览仍需要兼容的渲染器。
 
-## 不要混用渲染入口
+## 怎样重新生成图样
 
-本目录的主流程和角色协作图采用标准 Mermaid 流程语法，**不能直接交给当前 Skill 的 `diagram` 命令**；其标准 `mermaid` 命令也尚未开放流程图。要使用该 Skill，请按[流程语法指南](../../skills/create-document-visuals/references/flowchart-guide.md)改写到受支持子集，或按[显式 SVG 路线](../../skills/create-document-visuals/references/svg-layout-guide.md)制作并重新核对关系。状态图对应 `mermaid` 路线，仍须完成依赖准备及实际导出检查。具体选择见[制图指南](../../docs/document-visuals.md#现成图样与-skill-的兼容边界)。
+完成[依赖准备](../../docs/document-visuals.md#取用与依赖)后，使用 v0.4.0 的 `mermaid` 命令处理这里的标准流程图及状态图。旧版 `diagram` 用于 Mermaid-lite 子集。先在独立目录输出，再按[制图指南](../../docs/document-visuals.md#现成图样与-skill-的兼容边界)核验。
 
-这些 SVG 是与 Mermaid 表达相同节点、边、条件和责任的原生离线布局，不是本 Skill 已成功渲染全部图样的证明；其他兼容渲染器的布局也可能不同。
+主流程的图源和预览共用一份 Mermaid。图中按节点功能分色，灰色圆端表示起止，琥珀色菱形表示判断，蓝色方框表示操作。要比较改动，另见[旧问题与改进的对照示例](../../skills/create-document-visuals/references/flowchart-guide.md#前后对比示例)。
+
+角色协作及状态图保留已有的手工 SVG 预览。角色协作图用标准引擎重排时，复核节点的两条出线会相交。需要精确对齐角色和返回线时，使用[显式 SVG](../../skills/create-document-visuals/references/svg-layout-guide.md)，复核每个交接点。
 
 改动业务输入时，同时更新对应文字、图源与预览；不能只改 SVG 或把旧预览当新事实。三个例子都是原创中性合成资料，按集合根目录的 MIT 许可提供，不代表任何真实项目的制度或验收。采用者需核对自己的规则与权限；本目录没有自动化业务执行能力。

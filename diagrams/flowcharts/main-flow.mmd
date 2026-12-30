@@ -3,8 +3,8 @@
 flowchart TD
     A(["接收申请"])
     B{"资料齐全？"}
-    C["补充资料"]
-    D["执行处理"]
+    C("补充资料")
+    D("执行处理")
     E{"结果符合要求？"}
     F(["完成交付"])
     A --> B
@@ -14,3 +14,9 @@ flowchart TD
     D --> E
     E -->|"否"| D
     E -->|"是"| F
+    classDef terminal fill:#F1F5F9,stroke:#94A3B8,color:#334155
+    classDef step fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef decision fill:#FEF3C7,stroke:#D97706,color:#92400E
+    class A,F terminal
+    class C,D step
+    class B,E decision

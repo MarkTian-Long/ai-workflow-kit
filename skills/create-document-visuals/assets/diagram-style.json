@@ -1,7 +1,7 @@
 {
   "schema_version": "0.1",
   "name": "business-blue-gray",
-  "purpose": "显式 SVG 布局参考；现有 Mermaid-lite renderer 不自动读取",
+  "purpose": "显式 SVG 布局参考。沿用旧色板键名，按本图用途选色。渲染器不自动读取。",
   "font": {
     "family": "Microsoft YaHei, sans-serif",
     "title_px": 28,
@@ -69,10 +69,9 @@
     "region_group": "data-visual-region"
   },
   "semantics": {
-    "step": "动作或处理",
-    "decision": "输入已确认的实际判断",
-    "result": "图中的结果或产物，不代表实际能力已验证",
-    "exception": "补充、异常或人工处理，以文字确认含义"
+    "basis": "一图只选一个分类依据。无区别用单色，必要时通常突出两三组。",
+    "comparison": "前后对比可用浅琥珀标旧问题、浅绿标对应改进，未变步骤用中性灰，保留文字标识。",
+    "legend": "颜色承载额外信息时，仅解释实际采用的颜色。黑白阅读仍能区分。"
   },
   "source": "本地现有规范的独立参数化；不包含客户资料或上游模板代码"
 }

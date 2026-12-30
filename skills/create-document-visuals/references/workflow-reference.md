@@ -19,15 +19,16 @@ $skillDir = Join-Path $env:USERPROFILE ".codex\skills\create-document-visuals"
 $renderer = Join-Path $skillDir "scripts\render_visuals.mjs"
 
 & $node $renderer version
-& $node $renderer inspect "source\流程.mmd"
-& $node $renderer diagram "source\流程.mmd" "export\流程.svg" "export\流程.png"
+& $node $renderer mermaid "source\流程.mmd" "export\流程.svg" "export\流程.png"
+& $node $renderer inspect "source\旧版轻量图.mmd"
+& $node $renderer diagram "source\旧版轻量图.mmd" "export\旧版轻量图.svg" "export\旧版轻量图.png"
 & $node $renderer mermaid "source\时序.mmd" "export\时序.svg" "export\时序.png"
 & $node $renderer image "source\布局.svg" "export\布局.png"
 & $node $renderer check-layout "export\流程.svg" --width 1000 --output "export\流程.qa.json"
 & $node $renderer pdf "父文档.md" "export\父文档.html" "export\父文档.pdf"
 ~~~
 
-`inspect` 仅分析 Mermaid-lite 结构，成功不等于布局通过。标准 Mermaid 的实际类型/版本与限制见对应指南。所有输入/输出必须不同，不能覆盖唯一源。脚本默认不访问远程资源；无法离线生成时说明缺失，不把联网重试当默认降级。
+按任务选一组命令即可。普通流程用[标准 Mermaid](mermaid-standard.md)，不必先运行 `inspect`。只有旧版 Mermaid-lite 使用 `inspect` 和 `diagram`。所有输入和输出必须不同，不能覆盖唯一源。脚本默认不访问远程资源。无法离线生成时说明缺失，不自动联网重试。
 
 ## 嵌入 Markdown
 
@@ -48,7 +49,7 @@ $renderer = Join-Path $skillDir "scripts\render_visuals.mjs"
 - `check-layout` 在本地浏览器实际字体加载后检测其可识别的 SVG 节点和文字，报告覆盖、缺陷及限制。`--width` 设置可用容器宽度上限，小图保留固有尺寸，不会强制放大；实际尺寸见 `coverage.rendered_svg_bounds`。父文档 CSS 强制缩放时，还要在其实际容器复核。确定性问题标 revise；未识别或未覆盖的图型保持 structural-only，不能把零条报告解释为全通过。
 - 连线相交不一定错误，真实汇合必须明确；启发式连线疑点复核来源、目标和业务关系。脚本不能证明节点/分支业务正确。`coverage.checks.edge_node_crossings` 是穿越非端点节点的采样；`edge_pair_checks` 单列边对边覆盖：已解析端点的单条连续 M/L/H/V 路径做中心线段相交检查，共享端点及连接到相同端口的共同干线可识别为预期连接；其余交叉／接触／重合标为需人工判断，不能一律视为业务错误。单条曲线额外采样产生启发式交叉候选（标为heuristic，切线或细小交叉可能漏检），并分别报告精确／采样边对数；比较预算耗尽时保留未完成说明。曲线、多路径、未识别边等保持 `structural-only`，查看 supported_routes、checked_pairs、complete 与 limitations；`pass` 仅指已声明范围内未发现几何问题，不是整图视觉或业务验收。
 - 使用实际目标容器核对文字、标签、字号、分区标题、边界、裁切、箭头、对比度和主链阅读顺序。普通桌面内部文档默认只验桌面；移动端要求、已有约定或具体布局缺陷触发窄屏，不机械追加多端。
-- 多图按共同语义维持形状、颜色和风格；不能以改样式删除分支。自动布局不能满足确认参考时，转显式 SVG；复杂图拆概览/局部，不靠缩字。
+- 按[配色与图例](flowchart-guide.md#配色与图例)核对同组图。对照对话源码、导出件和实际嵌入结果，逐项看主线、条件、回路、颜色所指及图例。前后对比用同一输入验证旧问题和改进能否一一对应，未变步骤应维持原含义。再按黑白阅读检查是否看得清。复杂图优先拆分，确需精确位置时转显式 SVG。
 - SVG XML/viewBox、PNG解码、实际字体和最终容器均需相符。命令成功、文件非空、结构计数和单张放大预览不能单独替代验收。PDF仅需要时生成并检查受影响页面。
 
 ## Visual manifest
